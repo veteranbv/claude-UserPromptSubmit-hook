@@ -35,13 +35,10 @@ cd claude-UserPromptSubmit-hook
 ### 2. Install the hook
 
 ```bash
-# Create the hooks directory
 mkdir -p ~/.claude/hooks/UserPromptSubmit
 
-# Copy the hook file
 cp hooks/UserPromptSubmit/ultimate-prompt-hook.py ~/.claude/hooks/UserPromptSubmit/
 
-# Make it executable
 chmod +x ~/.claude/hooks/UserPromptSubmit/ultimate-prompt-hook.py
 ```
 
@@ -77,10 +74,8 @@ If you already have a `~/.claude/settings.json`, you'll need to merge the hooks 
 ### 4. Test it
 
 ```bash
-# See all available flags
 claude -p "-hh"
 
-# Use ultrathink for a complex problem
 claude -p "design a distributed system -u"
 ```
 
@@ -164,58 +159,44 @@ All prompts and applied flags are logged to `~/.claude/logs/prompt_hooks.jsonl` 
 ### Basic Usage
 
 ```bash
-# Simple queries work normally
 claude -p "list files in this directory"
 
-# Get help anytime
 claude -p "-hh"
 
-# Or ask a question with help
 claude -p "what's the best way to structure a React app? -hh"
 ```
 
 ### Thinking Modes
 
 ```bash
-# Maximum thinking for complex problems (McKay's ultrathink)
 claude -p "design a distributed caching system -u"
 
-# Standard thinking for moderate problems
 claude -p "implement binary search -t"
 
-# Planning complex features
 claude -p "build a real-time chat system -p -u"
 ```
 
 ### Development Tasks
 
 ```bash
-# Full feature implementation
 claude -p "implement user authentication -test -doc"
 
-# Security-focused review
 claude -p "review this payment processing code -review -s -u"
 
-# Performance optimization
 claude -p "optimize this data processing pipeline -perf -u"
 
-# Clean refactoring
 claude -p "refactor this legacy module -refactor -clean"
 ```
 
 ### Advanced Combinations
 
 ```bash
-# Maximum analysis with security focus
 claude -p "analyze authentication system -u -s -review"
 
-# Debug with context and verbose output
 claude -p "why are dependencies failing? -debug -ctx -v"
 
-# API design with documentation
 claude -p "design REST API for inventory -api -doc -p"
 
-# Production-ready feature with everything
 claude -p "implement payment processing -u -test -doc -s"
 ```
 
