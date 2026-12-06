@@ -200,7 +200,6 @@ If you encounter uncertainty, lack context, or are not confident in the solution
         return ""
 
     @staticmethod
-    @staticmethod
     def help() -> str:
         """Request help documentation"""
         return """
