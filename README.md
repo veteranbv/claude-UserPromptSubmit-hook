@@ -127,11 +127,12 @@ The hook automatically applies engineering standards for any substantial work. T
 - Clean, robust implementations
 - Simplicity through understanding, not guesswork
 
-Standards are NOT applied for:
+Standards are not applied for:
 
 - Simple queries (ls, show, list, etc.)
 - Questions or greetings
-- When you explicitly use the `-e` flag
+
+`-e`, `-eng`, and `-standards` apply those standards once. A substantial prompt with no flags gets them once too.
 
 ### 2. Context Injection
 

@@ -1,28 +1,17 @@
-/**
- * Ultimate UserPromptSubmit Hook for Claude Code (JavaScript ESM Port)
- * Original Python version ported to Node.js ESM with zero dependencie. [Requires type: module in package.json]
- *
- * Features:
- * - McKay's ultrathink flag (-u) for maximum thinking
- * - Engineering standards auto-applied for substantial work
- * - 18 different flags for various development modes
- * - Self-documenting with -hh flag
- * - Comprehensive logging to ~/.claude/logs/
- */
-
 import { readFileSync, existsSync, mkdirSync, appendFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
 import { execSync } from "child_process";
 
-// Configuration
 const ENABLE_LOGGING = true;
 const LOG_DIR = join(homedir(), ".claude", "logs");
-const ENGINEER_NAME = process.env.USER || "Engineer";
 
-// ---------------------------------------------------------------------------
-// PromptEnhancer
-// ---------------------------------------------------------------------------
+const GROUP_TITLES = {
+  thinking: "🧠 THINKING MODES",
+  quality: "🏗️ QUALITY & STANDARDS",
+  development: "💻 DEVELOPMENT MODES",
+  other: "🔧 OTHER OPTIONS",
+};
 
 class PromptEnhancer {
   constructor() {
@@ -45,20 +34,15 @@ class PromptEnhancer {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Flag Handlers
-// ---------------------------------------------------------------------------
+function ultrathink() {
+  return (
+    "\n\nUse the maximum amount of ultrathink. Take all the time you need. " +
+    "It's much better if you do too much research and thinking than not enough."
+  );
+}
 
-const FlagHandlers = {
-  ultrathink() {
-    return (
-      "\n\nUse the maximum amount of ultrathink. Take all the time you need. " +
-      "It's much better if you do too much research and thinking than not enough."
-    );
-  },
-
-  engineering_standards() {
-    return `
+function engineeringStandards() {
+  return `
 
 Follow the project's principal engineering standards. No shortcuts, stubs, or hardcoded values. We build it right the first time: clean, robust, and production ready. No halfway measures.
 
@@ -67,223 +51,270 @@ Keep it tight. Use the simplest solution that meets the need with high quality. 
 Make it clean. Make it count.
 
 If you encounter uncertainty, lack context, or are not confident in the solution, stop. Do not guess or make things up. It is not only okay, it is expected, to ask for clarification or help. Excellence includes knowing when to pause.`;
-  },
+}
 
-  think_hard() {
-    return "\n\nThink hard about this problem. Consider multiple approaches and evaluate trade-offs before implementing.";
-  },
+function thinkHard() {
+  return "\n\nThink hard about this problem. Consider multiple approaches and evaluate trade-offs before implementing.";
+}
 
-  think() {
-    return "\n\nThink step by step through this problem before implementing.";
-  },
+function think() {
+  return "\n\nThink step by step through this problem before implementing.";
+}
 
-  plan() {
-    return "\n\nCreate a detailed plan before starting implementation. Break down the task into clear steps and identify potential challenges.";
-  },
+function plan() {
+  return "\n\nCreate a detailed plan before starting implementation. Break down the task into clear steps and identify potential challenges.";
+}
 
-  verbose() {
-    return "\n\nBe verbose in your explanations. Include detailed comments explaining the why behind decisions, not just the what.";
-  },
+function verbose() {
+  return "\n\nBe verbose in your explanations. Include detailed comments explaining the why behind decisions, not just the what.";
+}
 
-  security() {
-    return "\n\nFocus on security best practices. Consider potential vulnerabilities, input validation, authentication, and data protection.";
-  },
+function security() {
+  return "\n\nFocus on security best practices. Consider potential vulnerabilities, input validation, authentication, and data protection.";
+}
 
-  test() {
-    return "\n\nInclude comprehensive unit tests for all functionality. Follow TDD principles where appropriate. Tests should be clear, focused, and cover edge cases.";
-  },
+function test() {
+  return "\n\nInclude comprehensive unit tests for all functionality. Follow TDD principles where appropriate. Tests should be clear, focused, and cover edge cases.";
+}
 
-  doc() {
-    return "\n\nProvide detailed documentation with examples. Include docstrings, type hints, and usage examples. Documentation should be clear to someone unfamiliar with the codebase.";
-  },
+function doc() {
+  return "\n\nProvide detailed documentation with examples. Include docstrings, type hints, and usage examples. Documentation should be clear to someone unfamiliar with the codebase.";
+}
 
-  perf() {
-    return "\n\nOptimize for performance. Consider algorithmic complexity, memory usage, and potential bottlenecks. Include benchmarks where relevant.";
-  },
+function perf() {
+  return "\n\nOptimize for performance. Consider algorithmic complexity, memory usage, and potential bottlenecks. Include benchmarks where relevant.";
+}
 
-  review() {
-    return "\n\nReview this code critically. Look for bugs, code smells, performance issues, security vulnerabilities, and suggest improvements. Be thorough but constructive.";
-  },
+function review() {
+  return "\n\nReview this code critically. Look for bugs, code smells, performance issues, security vulnerabilities, and suggest improvements. Be thorough but constructive.";
+}
 
-  refactor() {
-    return "\n\nRefactor for clarity and maintainability. Improve naming, reduce complexity, eliminate duplication, and enhance readability without changing functionality.";
-  },
+function refactor() {
+  return "\n\nRefactor for clarity and maintainability. Improve naming, reduce complexity, eliminate duplication, and enhance readability without changing functionality.";
+}
 
-  research() {
-    return "\n\nConduct internet research of the problem to identify the best solution to the problem. Use the appropriate tools and plugins to help you with the research. Only use sites that are trusted and use https or other secure protocols.";
-  },
+function research() {
+  return "\n\nConduct internet research of the problem to identify the best solution to the problem. Use the appropriate tools and plugins to help you with the research. Only use sites that are trusted and use https or other secure protocols.";
+}
 
-  debug() {
-    return "\n\nDebug systematically. Add logging, check assumptions, trace execution flow, and identify the root cause before proposing fixes.";
-  },
+function debug() {
+  return "\n\nDebug systematically. Add logging, check assumptions, trace execution flow, and identify the root cause before proposing fixes.";
+}
 
-  api() {
-    return "\n\nFollow REST/GraphQL best practices. Design clear, consistent, and well-documented APIs. Consider versioning, error handling, and client developer experience.";
-  },
+function api() {
+  return "\n\nFollow REST/GraphQL best practices. Design clear, consistent, and well-documented APIs. Consider versioning, error handling, and client developer experience.";
+}
 
-  clean() {
-    return "\n\nApply clean code principles: meaningful names, small functions, single responsibility, DRY, and SOLID principles. Code should be self-documenting.";
-  },
+function clean() {
+  return "\n\nApply clean code principles: meaningful names, small functions, single responsibility, DRY, and SOLID principles. Code should be self-documenting.";
+}
 
-  no_guess() {
-    return "\n\nDo not guess or make assumptions. If something is unclear or you lack necessary context, stop and ask for clarification. It's better to ask than to implement incorrectly.";
-  },
+function noGuess() {
+  return "\n\nDo not guess or make assumptions. If something is unclear or you lack necessary context, stop and ask for clarification. It's better to ask than to implement incorrectly.";
+}
 
-  context() {
-    const contexts = [];
+function projectContext() {
+  const contexts = [];
+  const pythonFiles = ["pyproject.toml", "setup.py", "requirements.txt", "environment.yml"];
+  const pythonTools = {
+    "uv.lock": "uv",
+    "poetry.lock": "Poetry",
+    "Pipfile.lock": "Pipenv",
+    ".venv": "venv",
+    "conda-meta": "Conda",
+  };
 
-    // Python ecosystem
-    const pythonFiles = ["pyproject.toml", "setup.py", "requirements.txt", "environment.yml"];
-    const pythonTools = {
-      "uv.lock": "uv",
-      "poetry.lock": "Poetry",
-      "Pipfile.lock": "Pipenv",
-      ".venv": "venv",
-      "conda-meta": "Conda",
-    };
-
-    const foundPython = pythonFiles.some((f) => existsSync(f));
-    if (foundPython) {
-      const tools = [];
-      for (const [file, tool] of Object.entries(pythonTools)) {
-        if (existsSync(file)) {
-          tools.push(tool);
-        }
-      }
-      if (tools.length) {
-        contexts.push(`Python (${tools.join(", ")})`);
-      } else {
-        contexts.push("Python");
-      }
-    }
-
-    // Node.js ecosystem
-    if (existsSync("package.json")) {
-      if (existsSync("yarn.lock")) {
-        contexts.push("Node.js (Yarn)");
-      } else if (existsSync("pnpm-lock.yaml")) {
-        contexts.push("Node.js (pnpm)");
-      } else if (existsSync("bun.lockb")) {
-        contexts.push("Node.js (Bun)");
-      } else {
-        contexts.push("Node.js (npm)");
-      }
-    }
-
-    // Other ecosystems
-    const ecosystems = {
-      "Cargo.toml": "Rust",
-      "go.mod": "Go",
-      "pom.xml": "Java (Maven)",
-      "build.gradle": "Java (Gradle)",
-      Gemfile: "Ruby",
-      "composer.json": "PHP",
-      "mix.exs": "Elixir",
-      "project.clj": "Clojure",
-    };
-
-    for (const [file, ecosystem] of Object.entries(ecosystems)) {
+  if (pythonFiles.some((file) => existsSync(file))) {
+    const tools = [];
+    for (const [file, tool] of Object.entries(pythonTools)) {
       if (existsSync(file)) {
-        contexts.push(ecosystem);
+        tools.push(tool);
       }
     }
+    contexts.push(tools.length ? `Python (${tools.join(", ")})` : "Python");
+  }
 
-    if (contexts.length) {
-      return `\n\n[Project Context: ${contexts.join(", ")}]`;
+  if (existsSync("package.json")) {
+    if (existsSync("yarn.lock")) {
+      contexts.push("Node.js (Yarn)");
+    } else if (existsSync("pnpm-lock.yaml")) {
+      contexts.push("Node.js (pnpm)");
+    } else if (existsSync("bun.lockb")) {
+      contexts.push("Node.js (Bun)");
+    } else {
+      contexts.push("Node.js (npm)");
     }
-    return "";
-  },
+  }
 
-  help() {
-    return `
+  const ecosystems = {
+    "Cargo.toml": "Rust",
+    "go.mod": "Go",
+    "pom.xml": "Java (Maven)",
+    "build.gradle": "Java (Gradle)",
+    Gemfile: "Ruby",
+    "composer.json": "PHP",
+    "mix.exs": "Elixir",
+    "project.clj": "Clojure",
+  };
+  for (const [file, ecosystem] of Object.entries(ecosystems)) {
+    if (existsSync(file)) {
+      contexts.push(ecosystem);
+    }
+  }
 
-The user has just asked for help understanding the UserPromptSubmit hooks. Please display the following help message:
-Here are all available UserPromptSubmit hook flags:
+  if (contexts.length) {
+    return `\n\n[Project Context: ${contexts.join(", ")}]`;
+  }
+  return "";
+}
 
-🧠 THINKING MODES
-- -u, -ultrathink    Maximum thinking budget (31,999 tokens) for complex problems
-- -th, -think_hard   Enhanced thinking for challenging tasks
-- -t, -think         Step-by-step thinking for standard problems
+function flag(aliases, text, summary, group, role = "") {
+  return { aliases, text, summary, group, role };
+}
 
-🏗️ QUALITY & STANDARDS
-- -e, -eng, -standards    Apply engineering standards (no shortcuts, production-ready)
-- -clean                  Follow clean code principles (SOLID, DRY, meaningful names)
+function renderHelp() {
+  const lines = [
+    "",
+    "The user has just asked for help understanding the UserPromptSubmit hooks. Please display the following help message:",
+    "Here are all available UserPromptSubmit hook flags:",
+    "",
+  ];
+  let current = "";
+  for (const flag of FLAGS) {
+    if (flag.group !== current) {
+      if (current) {
+        lines.push("");
+      }
+      current = flag.group;
+      lines.push(GROUP_TITLES[current]);
+    }
+    const aliases = flag.aliases.map((alias) => `-${alias}`).join(", ");
+    lines.push(`- ${aliases}    ${flag.summary}`);
+  }
+  lines.push(
+    "",
+    "💡 COMMON COMBINATIONS",
+    "Complex problem:     -u -p        (ultrathink + plan)",
+    "Production feature:  -e -test -doc (standards + tests + docs)",
+    "Code review:        -review -u    (review + deep thinking)",
+    "Quick fix:           a short question or greeting, with no flags",
+    "Debug issue:        -debug -v -u  (debug + verbose + ultrathink)",
+    "",
+    "Engineering standards are added once for substantial work. A prompt with no flags still gets them. Simple questions and greetings skip them.",
+  );
+  return lines.join("\n");
+}
 
-💻 DEVELOPMENT MODES
-- -p, -plan          Create detailed plan before implementation
-- -v, -verbose       Include verbose explanations and detailed comments
-- -s, -sec, -security    Focus on security best practices
-- -test              Include comprehensive unit tests
-- -doc               Provide detailed documentation with examples
-- -perf              Optimize for performance with benchmarks
-- -review            Critical code review mode
-- -refactor          Refactor for clarity and maintainability
-- -debug             Systematic debugging approach
-- -api               API design best practices
-- -r, -research      Conduct internet research of the problem and the solution to the problem
+const FLAGS = [
+  flag(["u", "ultrathink"], ultrathink, "Maximum thinking budget (31,999 tokens) for complex problems", "thinking"),
+  flag(["th", "think_hard"], thinkHard, "Enhanced thinking for challenging tasks", "thinking"),
+  flag(["t", "think"], think, "Step-by-step thinking for standard problems", "thinking"),
+  flag(["e", "eng", "standards"], engineeringStandards, "Apply engineering standards (no shortcuts, production-ready)", "quality", "standards"),
+  flag(["clean"], clean, "Follow clean code principles (SOLID, DRY, meaningful names)", "quality"),
+  flag(["p", "plan"], plan, "Create detailed plan before implementation", "development"),
+  flag(["v", "verbose"], verbose, "Include verbose explanations and detailed comments", "development"),
+  flag(["s", "sec", "security"], security, "Focus on security best practices", "development"),
+  flag(["test"], test, "Include comprehensive unit tests", "development"),
+  flag(["doc"], doc, "Provide detailed documentation with examples", "development"),
+  flag(["perf"], perf, "Optimize for performance with benchmarks", "development"),
+  flag(["review"], review, "Critical code review mode", "development"),
+  flag(["refactor"], refactor, "Refactor for clarity and maintainability", "development"),
+  flag(["debug"], debug, "Systematic debugging approach", "development"),
+  flag(["api"], api, "API design best practices", "development"),
+  flag(["r", "research"], research, "Conduct internet research of the problem and the solution to the problem", "development"),
+  flag(["ng", "no_guess"], noGuess, "Never guess; ask for clarification instead", "other"),
+  flag(["ctx", "context"], projectContext, "Include project context (package managers, tools)", "other"),
+  flag(["hh", "hhelp"], renderHelp, "Show this help message", "other", "help"),
+];
 
-🔧 OTHER OPTIONS
-- -ng, -no_guess     Never guess; ask for clarification instead
-- -ctx, -context     Include project context (package managers, tools)
-- -hh, -hhelp        Show this help message
+function indexFlags(flags) {
+  const index = {};
+  const roles = {};
+  for (const item of flags) {
+    if (!Object.prototype.hasOwnProperty.call(GROUP_TITLES, item.group)) {
+      throw new Error(`unknown flag group: ${item.group}`);
+    }
+    if (!item.summary.trim()) {
+      throw new Error(`flag ${item.aliases.join(",")} needs a help summary`);
+    }
+    if (item.role) {
+      if (!roles[item.role]) {
+        roles[item.role] = [];
+      }
+      roles[item.role].push(item.aliases[0]);
+    }
+    for (const alias of item.aliases) {
+      if (!/^[a-z_]+$/.test(alias)) {
+        throw new Error(`flag alias ${alias} must be lowercase letters or underscores`);
+      }
+      if (Object.prototype.hasOwnProperty.call(index, alias)) {
+        throw new Error(`duplicate flag alias: ${alias}`);
+      }
+      index[alias] = item;
+    }
+  }
+  for (const role of ["standards", "help"]) {
+    const owners = roles[role] || [];
+    if (owners.length !== 1) {
+      throw new Error(`expected one ${role} flag, found ${owners.join(",")}`);
+    }
+  }
+  return index;
+}
 
-💡 COMMON COMBINATIONS
-Complex problem:     -u -p        (ultrathink + plan)
-Production feature:  -e -test -doc (standards + tests + docs)
-Code review:        -review -u    (review + deep thinking)
-Quick fix:          (no flags - skips engineering standards)
-Debug issue:        -debug -v -u  (debug + verbose + ultrathink)
+const BY_ALIAS = indexFlags(FLAGS);
 
-Note: Engineering standards (-e) are auto-applied for substantial work unless you're asking simple questions.`;
-  },
-};
+function formatDate(date) {
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+}
 
-// ---------------------------------------------------------------------------
-// Flag mapping
-// ---------------------------------------------------------------------------
+function parseFlags(prompt) {
+  const flags = [];
+  let cleanPrompt = prompt;
 
-const FLAG_MAPPING = {
-  // Thinking modes
-  u: FlagHandlers.ultrathink,
-  ultrathink: FlagHandlers.ultrathink,
-  th: FlagHandlers.think_hard,
-  think_hard: FlagHandlers.think_hard,
-  t: FlagHandlers.think,
-  think: FlagHandlers.think,
-  // Quality modes
-  e: FlagHandlers.engineering_standards,
-  eng: FlagHandlers.engineering_standards,
-  standards: FlagHandlers.engineering_standards,
-  clean: FlagHandlers.clean,
-  // Development modes
-  p: FlagHandlers.plan,
-  plan: FlagHandlers.plan,
-  v: FlagHandlers.verbose,
-  verbose: FlagHandlers.verbose,
-  s: FlagHandlers.security,
-  sec: FlagHandlers.security,
-  test: FlagHandlers.test,
-  doc: FlagHandlers.doc,
-  perf: FlagHandlers.perf,
-  review: FlagHandlers.review,
-  refactor: FlagHandlers.refactor,
-  debug: FlagHandlers.debug,
-  api: FlagHandlers.api,
-  no_guess: FlagHandlers.no_guess,
-  ng: FlagHandlers.no_guess,
-  r: FlagHandlers.research,
-  research: FlagHandlers.research,
-  // Context
-  ctx: FlagHandlers.context,
-  context: FlagHandlers.context,
-  // Help
-  hh: FlagHandlers.help,
-  hhelp: FlagHandlers.help,
-};
+  const endMatch = cleanPrompt.match(/((?:\s+)-[a-zA-Z_]+)+$/);
+  if (endMatch) {
+    const flagRe = /-([a-zA-Z_]+)/g;
+    let match;
+    while ((match = flagRe.exec(endMatch[0])) !== null) {
+      flags.push(match[1].toLowerCase());
+    }
+    cleanPrompt = cleanPrompt.slice(0, endMatch.index).trimEnd();
+  }
 
-// ---------------------------------------------------------------------------
-// Context Injectors
-// ---------------------------------------------------------------------------
+  const startMatch = cleanPrompt.match(/^(-[a-zA-Z_]+(?:\s+-[a-zA-Z_]+)*)(?:\s+|$)/);
+  if (startMatch) {
+    const flagRe = /-([a-zA-Z_]+)/g;
+    let match;
+    while ((match = flagRe.exec(startMatch[1])) !== null) {
+      const alias = match[1].toLowerCase();
+      if (!flags.includes(alias)) {
+        flags.push(alias);
+      }
+    }
+    cleanPrompt = cleanPrompt.slice(startMatch[0].length).trimStart();
+  }
+
+  return [cleanPrompt, flags];
+}
+
+function hasRole(flags, role) {
+  return flags.some((alias) => {
+    const spec = BY_ALIAS[alias];
+    return spec && spec.role === role;
+  });
+}
+
+function shouldApplyDefaults(prompt) {
+  const skipPatterns = [
+    /^(ls|dir|pwd|cd|cat|grep|find|which|what|where|who|when|how much|how many)\b/i,
+    /^(show|list|display|get|fetch)\s+(me\s+)?(the\s+)?/i,
+    /^\?/,
+    /^(hi|hello|hey|thanks|thank you|bye)/i,
+  ];
+  return !skipPatterns.some((pattern) => pattern.test(prompt));
+}
 
 function getGitInfo() {
   try {
@@ -295,8 +326,8 @@ function getGitInfo() {
     if (branch) {
       return `\n[Git Branch: ${branch}]`;
     }
-  } catch (_) {
-    // Not a git repo or git not installed
+  } catch {
+    return "";
   }
   return "";
 }
@@ -305,81 +336,17 @@ function getCurrentDate() {
   return `\n[Current Date: ${formatDate(new Date())}]`;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function formatDate(date) {
-  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-}
-
-function parseFlags(prompt) {
-  const flags = [];
-  let cleanPrompt = prompt;
-
-  // Check for flags at the end: "fix the bug -u -debug"
-  const endPattern = /((?:\s+)-[a-zA-Z_]+)+$/;
-  const endMatch = cleanPrompt.match(endPattern);
-  if (endMatch) {
-    const flagRe = /-([a-zA-Z_]+)/g;
-    let m;
-    while ((m = flagRe.exec(endMatch[0])) !== null) {
-      flags.push(m[1]);
-    }
-    cleanPrompt = cleanPrompt.slice(0, endMatch.index).trimEnd();
-  }
-
-  // Check for flags at the beginning: "-u -debug fix the bug"
-  const startPattern = /^(-[a-zA-Z_]+(?:\s+-[a-zA-Z_]+)*)(?:\s+|$)/;
-  const startMatch = cleanPrompt.match(startPattern);
-  if (startMatch) {
-    const flagRe = /-([a-zA-Z_]+)/g;
-    let m;
-    while ((m = flagRe.exec(startMatch[1])) !== null) {
-      // Avoid duplicates if same flag used at both ends
-      if (!flags.includes(m[1])) {
-        flags.push(m[1]);
-      }
-    }
-    cleanPrompt = cleanPrompt.slice(startMatch[0].length).trimStart();
-  }
-
-  return [cleanPrompt, flags];
-}
-
-function shouldApplyDefaults(prompt) {
-  const skipPatterns = [
-    /^(ls|dir|pwd|cd|cat|grep|find|which|what|where|who|when|how much|how many)\b/i,
-    /^(show|list|display|get|fetch)\s+(me\s+)?(the\s+)?/i,
-    /^\?/,
-    /^(hi|hello|hey|thanks|thank you|bye)/i,
-  ];
-
-  for (const pattern of skipPatterns) {
-    if (pattern.test(prompt)) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 function writeLog(enhancer) {
-  if (!ENABLE_LOGGING) return;
-
+  if (!ENABLE_LOGGING) {
+    return;
+  }
   try {
     mkdirSync(LOG_DIR, { recursive: true });
-    const logFile = join(LOG_DIR, "prompt_hooks.jsonl");
-    appendFileSync(logFile, JSON.stringify(enhancer.logData) + "\n");
-  } catch (_) {
-    // Silently fail logging
+    appendFileSync(join(LOG_DIR, "prompt_hooks.jsonl"), JSON.stringify(enhancer.logData) + "\n");
+  } catch {
+    return;
   }
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 export const main = () => {
   try {
@@ -392,72 +359,63 @@ export const main = () => {
     enhancer.logEvent("original_prompt", prompt);
     enhancer.logEvent("session_id", sessionId);
 
-    // Handle bare "hh" without dash (for CLI-friendly help)
     if (prompt.trim().toLowerCase() === "hh") {
       enhancer.addContext(getCurrentDate());
-      enhancer.addContext(FlagHandlers.help());
+      enhancer.addContext(renderHelp());
       enhancer.logEvent("flags", ["hh"]);
       enhancer.logEvent("clean_prompt", "");
       enhancer.logEvent("help_request", true);
       enhancer.logEvent("applied_flags", ["hh"]);
       if (enhancer.contexts.length) {
-        process.stdout.write(enhancer.contexts.join("\n"));
-        enhancer.logEvent("injected_context", enhancer.contexts.join("\n"));
+        const output = enhancer.contexts.join("\n");
+        process.stdout.write(output);
+        enhancer.logEvent("injected_context", output);
       }
       writeLog(enhancer);
       process.exit(0);
     }
 
-    // Parse flags
-    let [cleanPrompt, flags] = parseFlags(prompt);
+    const [cleanPrompt, flags] = parseFlags(prompt);
     enhancer.logEvent("flags", flags);
     enhancer.logEvent("clean_prompt", cleanPrompt);
 
-    // Special handling for help flag alone
-    if (cleanPrompt.trim() === "" && (flags.includes("hh") || flags.includes("hhelp"))) {
-      cleanPrompt = "Show available hook flags";
+    if (cleanPrompt.trim() === "" && hasRole(flags, "help")) {
       enhancer.logEvent("help_request", true);
     }
 
-    // Add minimal but useful context injections
     enhancer.addContext(getCurrentDate());
     const gitInfo = getGitInfo();
     if (gitInfo) {
       enhancer.addContext(gitInfo);
     }
 
-    // Apply default engineering standards if appropriate
-    if (!flags.includes("hh") && !flags.includes("hhelp")) {
-      if (shouldApplyDefaults(cleanPrompt) && !flags.includes("e") && !flags.includes("eng")) {
-        enhancer.addContext(FlagHandlers.engineering_standards());
+    if (!hasRole(flags, "help")) {
+      if (shouldApplyDefaults(cleanPrompt) && !hasRole(flags, "standards")) {
+        enhancer.addContext(engineeringStandards());
         enhancer.logEvent("auto_applied_standards", true);
       }
     }
 
-    // Process explicit flags
     const appliedFlags = [];
-    for (const flag of flags) {
-      const handler = FLAG_MAPPING[flag.toLowerCase()];
-      if (handler) {
-        enhancer.addContext(handler());
-        appliedFlags.push(flag);
+    for (const alias of flags) {
+      const spec = BY_ALIAS[alias];
+      if (spec) {
+        enhancer.addContext(spec.text());
+        appliedFlags.push(alias);
       }
     }
     enhancer.logEvent("applied_flags", appliedFlags);
 
-    // Output combined context
     if (enhancer.contexts.length) {
       const output = enhancer.contexts.join("\n");
       process.stdout.write(output);
       enhancer.logEvent("injected_context", output);
     }
 
-    // Write log
     writeLog(enhancer);
-
     process.exit(0);
-  } catch (e) {
-    process.stderr.write(`[Hook Error: ${e.message}]\n`);
+  } catch (error) {
+    process.stderr.write(`[Hook Error: ${error.message}]\n`);
     process.exit(1);
   }
 };
