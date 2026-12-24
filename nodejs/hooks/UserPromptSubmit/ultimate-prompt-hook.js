@@ -272,33 +272,22 @@ function formatDate(date) {
 }
 
 function parseFlags(prompt) {
-  const flags = [];
-  let cleanPrompt = prompt;
-
-  const endMatch = cleanPrompt.match(/((?:\s+)-[a-zA-Z_]+)+$/);
-  if (endMatch) {
-    const flagRe = /-([a-zA-Z_]+)/g;
-    let match;
-    while ((match = flagRe.exec(endMatch[0])) !== null) {
-      flags.push(match[1].toLowerCase());
-    }
-    cleanPrompt = cleanPrompt.slice(0, endMatch.index).trimEnd();
+  const words = [...prompt.matchAll(/\S+/g)];
+  const isFlag = (word) => /^-[a-zA-Z_]+$/.test(word[0]);
+  let start = 0;
+  let end = words.length;
+  while (end > 0 && isFlag(words[end - 1])) {
+    end -= 1;
   }
-
-  const startMatch = cleanPrompt.match(/^(-[a-zA-Z_]+(?:\s+-[a-zA-Z_]+)*)(?:\s+|$)/);
-  if (startMatch) {
-    const flagRe = /-([a-zA-Z_]+)/g;
-    let match;
-    while ((match = flagRe.exec(startMatch[1])) !== null) {
-      const alias = match[1].toLowerCase();
-      if (!flags.includes(alias)) {
-        flags.push(alias);
-      }
-    }
-    cleanPrompt = cleanPrompt.slice(startMatch[0].length).trimStart();
+  while (start < end && isFlag(words[start])) {
+    start += 1;
   }
-
-  return [cleanPrompt, flags];
+  const flags = [...words.slice(end), ...words.slice(0, start)].map((word) => word[0].slice(1).toLowerCase());
+  if (end === 0) {
+    return ["", flags];
+  }
+  const last = words[end - 1];
+  return [prompt.slice(words[start].index, last.index + last[0].length), flags];
 }
 
 function hasRole(flags, role) {
@@ -313,7 +302,7 @@ function shouldApplyDefaults(prompt) {
     /^(ls|dir|pwd|cd|cat|grep|find|which|what|where|who|when|how much|how many)\b/i,
     /^(show|list|display|get|fetch)\s+(me\s+)?(the\s+)?/i,
     /^\?/,
-    /^(hi|hello|hey|thanks|thank you|bye)/i,
+    /^(hi|hello|hey|thanks|thank you|bye)\b/i,
   ];
   return !skipPatterns.some((pattern) => pattern.test(prompt));
 }
@@ -400,11 +389,13 @@ export const main = async () => {
       }
     }
 
+    const applied = new Set();
     const appliedFlags = [];
     for (const alias of flags) {
       const spec = BY_ALIAS[alias];
-      if (spec) {
+      if (spec && !applied.has(spec)) {
         enhancer.addContext(spec.text());
+        applied.add(spec);
         appliedFlags.push(alias);
       }
     }
