@@ -208,7 +208,7 @@ function renderHelp() {
 }
 
 const FLAGS = [
-  flag(["u", "ultrathink"], ultrathink, "Maximum thinking budget (31,999 tokens) for complex problems", "thinking"),
+  flag(["u", "ultrathink"], ultrathink, "Ask for the deepest thinking and research on a complex problem", "thinking"),
   flag(["th", "think_hard"], thinkHard, "Enhanced thinking for challenging tasks", "thinking"),
   flag(["t", "think"], think, "Step-by-step thinking for standard problems", "thinking"),
   flag(["e", "eng", "standards"], engineeringStandards, "Apply engineering standards (no shortcuts, production-ready)", "quality", "standards"),
