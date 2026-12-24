@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -21,6 +22,7 @@ JS_HOOK = ROOT / "nodejs" / "hooks" / "UserPromptSubmit" / "ultimate-prompt-hook
 
 STANDARDS = "Follow the project's principal engineering standards."
 SECURITY = "Consider potential vulnerabilities"
+ULTRATHINK = "maximum amount of ultrathink"
 RESEARCH = "identify the best solution"
 STANDARDS_ALIASES = {"e", "eng", "standards"}
 JS_ONLY_ALIASES = {"r", "research"}
@@ -51,25 +53,30 @@ class FlagBehaviorTest(unittest.TestCase):
         (self.cwd / "package.json").write_text("{}\n")
         self.addCleanup(self.tmp.cleanup)
 
-    def run_hook(self, script, prompt=None, raw=None):
+    def run_hook(self, script, prompt=None, raw=None, delay=0, **extra_env):
         command = ["python3" if script.suffix == ".py" else "node", str(script)]
         env = os.environ.copy()
         env["HOME"] = str(self.home)
         env["USER"] = "tester"
         env.pop("GIT_DIR", None)
         env.pop("GIT_WORK_TREE", None)
+        env.update(extra_env)
         if raw is None:
             raw = json.dumps({"prompt": prompt, "session_id": "t"}).encode()
-        return subprocess.run(
+        with subprocess.Popen(
             command,
-            input=raw,
-            capture_output=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             cwd=self.cwd,
             env=env,
-        )
+        ) as proc:
+            time.sleep(delay)
+            out, err = proc.communicate(raw)
+        return subprocess.CompletedProcess(command, proc.returncode, out, err)
 
-    def stdout(self, script, prompt):
-        proc = self.run_hook(script, prompt)
+    def stdout(self, script, prompt=None, **options):
+        proc = self.run_hook(script, prompt, **options)
         self.assertEqual(
             proc.returncode,
             0,
@@ -185,6 +192,41 @@ class FlagBehaviorTest(unittest.TestCase):
                 "A broken hook must exit 1 so the prompt still reaches Claude.",
             )
             self.assertIn(b"Hook Error", proc.stderr)
+
+    def test_long_prompt_keeps_its_flags(self):
+        for script in (PY_HOOK, JS_HOOK):
+            for size in (32_000, 200_000):
+                out = self.stdout(script, f"fix this log {'y' * size} -u")
+                self.assertIn(ULTRATHINK, out, f"{script.name} {size}")
+
+    def test_prompt_that_arrives_late_keeps_its_flags(self):
+        for script in (PY_HOOK, JS_HOOK):
+            out = self.stdout(script, "design a cache -u", delay=1)
+            self.assertIn(ULTRATHINK, out, script.name)
+
+    def test_unknown_flag_named_like_an_object_member_is_ignored(self):
+        for script in (PY_HOOK, JS_HOOK):
+            base = self.stdout(script, "explain the class -not_a_real_flag_zz")
+            for alias in ("constructor", "__proto__"):
+                out = self.stdout(script, f"explain the class -{alias}")
+                self.assertEqual(out, base, f"{script.name} -{alias}")
+
+    def test_branch_name_that_is_not_utf8(self):
+        subprocess.run(["git", "init", "-q", str(self.cwd)], check=True)
+        (self.cwd / ".git" / "HEAD").write_bytes(b"ref: refs/heads/caf\xe9\n")
+        for script in (PY_HOOK, JS_HOOK):
+            out = self.stdout(script, "design a cache -u")
+            self.assertIn("[Git Branch: caf\ufffd]", out, script.name)
+            self.assertIn(ULTRATHINK, out, script.name)
+
+    def test_utf8_in_and_out_whatever_the_locale(self):
+        raw = '{"prompt": "caf\u00e9 -hh", "session_id": "t"}'.encode()
+        for script in (PY_HOOK, JS_HOOK):
+            out = self.stdout(script, raw=raw, PYTHONIOENCODING="ascii")
+            self.assertIn("\U0001f9e0 THINKING MODES", out, script.name)
+        log = self.home / ".claude" / "logs" / "prompt_hooks.jsonl"
+        for line in log.read_text().splitlines():
+            self.assertEqual(json.loads(line)["clean_prompt"], "caf\u00e9")
 
     def test_log_failure_does_not_fail_the_hook(self):
         home_file = Path(self.tmp.name) / "home-file"

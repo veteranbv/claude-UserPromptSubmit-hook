@@ -1,7 +1,8 @@
-import { readFileSync, existsSync, mkdirSync, appendFileSync } from "fs";
+import { existsSync, mkdirSync, appendFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
 import { execSync } from "child_process";
+import { text } from "stream/consumers";
 
 const ENABLE_LOGGING = true;
 const LOG_DIR = join(homedir(), ".claude", "logs");
@@ -228,7 +229,8 @@ const FLAGS = [
 ];
 
 function indexFlags(flags) {
-  const index = {};
+  // No prototype, so a prompt ending in -constructor finds no flag.
+  const index = Object.create(null);
   const roles = {};
   for (const item of flags) {
     if (!Object.prototype.hasOwnProperty.call(GROUP_TITLES, item.group)) {
@@ -348,9 +350,11 @@ function writeLog(enhancer) {
   }
 }
 
-export const main = () => {
+export const main = async () => {
   try {
-    const raw = readFileSync(process.stdin.fd, "utf8");
+    // Wait for the whole prompt. A synchronous read of process.stdin.fd fails
+    // with EAGAIN when the prompt is long or arrives late.
+    const raw = await text(process.stdin);
     const inputData = JSON.parse(raw);
     const prompt = inputData.prompt || "";
     const sessionId = inputData.session_id || "unknown";
