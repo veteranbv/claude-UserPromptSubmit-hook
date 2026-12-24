@@ -72,7 +72,11 @@ class FlagBehaviorTest(unittest.TestCase):
             env=env,
         ) as proc:
             time.sleep(delay)
-            out, err = proc.communicate(raw)
+            try:
+                out, err = proc.communicate(raw, timeout=20)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                raise
         return subprocess.CompletedProcess(command, proc.returncode, out, err)
 
     def stdout(self, script, prompt=None, **options):
@@ -83,6 +87,10 @@ class FlagBehaviorTest(unittest.TestCase):
             proc.stderr.decode() or proc.stdout.decode(),
         )
         return proc.stdout.decode()
+
+    def logged(self):
+        log = self.home / ".claude" / "logs" / "prompt_hooks.jsonl"
+        return json.loads(log.read_text().splitlines()[-1])
 
     def test_security_alias_injects_security_text(self):
         for script in (PY_HOOK, JS_HOOK):
@@ -162,6 +170,10 @@ class FlagBehaviorTest(unittest.TestCase):
             "hello",
             "review the api -u -s",
             "design a cache -u",
+            "design a cache -p -u -p",
+            "  design   a cache  -u \n",
+            "-u -p",
+            "",
         )
         for prompt in prompts:
             py_out = normalize(self.stdout(PY_HOOK, prompt))
@@ -174,6 +186,47 @@ class FlagBehaviorTest(unittest.TestCase):
                 out = self.stdout(script, prompt)
                 self.assertNotIn(STANDARDS, out, f"{script.name} {prompt}")
                 self.assertIn("Current Date:", out, f"{script.name} {prompt}")
+
+    def test_two_names_for_one_flag_apply_it_once(self):
+        for script in (PY_HOOK, JS_HOOK):
+            for prompt, text in (
+                ("implement auth -e -standards", STANDARDS),
+                ("implement auth -s -u -security", SECURITY),
+                ("implement auth -u -ultrathink -U", ULTRATHINK),
+            ):
+                out = self.stdout(script, prompt)
+                self.assertEqual(out.count(text), 1, f"{script.name} {prompt}")
+        out = self.stdout(JS_HOOK, "-u design a cache -ultrathink")
+        self.assertEqual(out.count(ULTRATHINK), 1)
+
+    def test_words_that_start_like_a_greeting_are_work(self):
+        for script in (PY_HOOK, JS_HOOK):
+            for prompt in ("hide the sidebar", "highlight failing tests", "history page paging"):
+                out = self.stdout(script, prompt)
+                self.assertIn(STANDARDS, out, f"{script.name} {prompt}")
+            for prompt in ("hi", "Hi!", "thanks, that works", "thank you", "  hello", "\nlist files"):
+                out = self.stdout(script, prompt)
+                self.assertNotIn(STANDARDS, out, f"{script.name} {prompt!r}")
+
+    def test_space_around_the_prompt_keeps_its_flags(self):
+        for script in (PY_HOOK, JS_HOOK):
+            for prompt in ("design a cache -u ", "design a cache -u\n\n", "design a cache\t-u\t", " -u "):
+                out = self.stdout(script, prompt)
+                self.assertIn(ULTRATHINK, out, f"{script.name} {prompt!r}")
+
+    def test_dashes_inside_the_prompt_are_not_flags(self):
+        for script in (PY_HOOK, JS_HOOK):
+            for prompt in ("run ls -u on the folder", "sort -u.", "try x-u", "count to -5", "use --u"):
+                out = self.stdout(script, prompt)
+                self.assertNotIn(ULTRATHINK, out, f"{script.name} {prompt!r}")
+                self.assertEqual(self.logged()["flags"], [], f"{script.name} {prompt!r}")
+                self.assertEqual(self.logged()["clean_prompt"], prompt, script.name)
+
+    def test_long_runs_of_spaces_or_dashes_are_quick(self):
+        for script in (PY_HOOK, JS_HOOK):
+            for middle in (" " * 200_000, "-a " * 60_000):
+                out = self.stdout(script, f"fix{middle}this -u")
+                self.assertIn(ULTRATHINK, out, script.name)
 
     def test_node_accepts_leading_flags_and_bare_hh(self):
         out = self.stdout(JS_HOOK, "-u design a cache")

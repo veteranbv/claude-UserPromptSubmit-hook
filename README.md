@@ -132,7 +132,7 @@ Standards are not applied for:
 - Simple queries (ls, show, list, etc.)
 - Questions or greetings
 
-`-e`, `-eng`, and `-standards` apply those standards once. A substantial prompt with no flags gets them once too.
+`-e`, `-eng`, and `-standards` apply those standards once. A substantial prompt with no flags gets them once too. Any flag counts once, even if you repeat it or use two of its names.
 
 ### 2. Context Injection
 

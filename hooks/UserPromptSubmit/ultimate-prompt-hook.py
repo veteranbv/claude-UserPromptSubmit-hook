@@ -304,11 +304,12 @@ BY_ALIAS = index_flags(FLAGS)
 
 
 def parse_flags(prompt: str) -> Tuple[str, List[str]]:
-    match = re.search(r"((?:^|\s+)-[a-zA-Z_]+)+$", prompt)
-    if not match:
-        return prompt, []
-    flags = [item.lower() for item in re.findall(r"-([a-zA-Z_]+)", match.group(0))]
-    return prompt[: match.start()].rstrip(), flags
+    words = list(re.finditer(r"\S+", prompt))
+    end = len(words)
+    while end and re.fullmatch(r"-[a-zA-Z_]+", words[end - 1].group()):
+        end -= 1
+    flags = [word.group()[1:].lower() for word in words[end:]]
+    return prompt[words[0].start() : words[end - 1].end()] if end else "", flags
 
 
 def has_role(flags: List[str], role: str) -> bool:
@@ -324,7 +325,7 @@ def should_apply_defaults(prompt: str) -> bool:
         r"^(ls|dir|pwd|cd|cat|grep|find|which|what|where|who|when|how much|how many)\b",
         r"^(show|list|display|get|fetch)\s+(me\s+)?(the\s+)?",
         r"^\?",
-        r"^(hi|hello|hey|thanks|thank you|bye)",
+        r"^(hi|hello|hey|thanks|thank you|bye)\b",
     ]
     prompt_lower = prompt.lower()
     for pattern in skip_patterns:
@@ -395,11 +396,13 @@ def main() -> None:
                 enhancer.add_context(engineering_standards())
                 enhancer.log_event("auto_applied_standards", True)
 
+        applied: List[Flag] = []
         applied_flags: List[str] = []
         for flag in flags:
             spec = BY_ALIAS.get(flag)
-            if spec:
+            if spec and spec not in applied:
                 enhancer.add_context(spec.text())
+                applied.append(spec)
                 applied_flags.append(flag)
         enhancer.log_event("applied_flags", applied_flags)
 
