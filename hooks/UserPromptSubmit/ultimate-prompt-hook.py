@@ -140,7 +140,7 @@ def project_context() -> str:
             contexts.append("Node.js (Yarn)")
         elif Path("pnpm-lock.yaml").exists():
             contexts.append("Node.js (pnpm)")
-        elif Path("bun.lockb").exists():
+        elif Path("bun.lock").exists() or Path("bun.lockb").exists():
             contexts.append("Node.js (Bun)")
         else:
             contexts.append("Node.js (npm)")
@@ -150,13 +150,14 @@ def project_context() -> str:
         "go.mod": "Go",
         "pom.xml": "Java (Maven)",
         "build.gradle": "Java (Gradle)",
+        "build.gradle.kts": "Java (Gradle)",
         "Gemfile": "Ruby",
         "composer.json": "PHP",
         "mix.exs": "Elixir",
         "project.clj": "Clojure",
     }
     for path, name in ecosystems.items():
-        if Path(path).exists():
+        if Path(path).exists() and name not in contexts:
             contexts.append(name)
 
     if contexts:
@@ -360,6 +361,9 @@ def write_log(enhancer: PromptEnhancer) -> None:
     try:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         log_file = LOG_DIR / "prompt_hooks.jsonl"
+        # The log holds every prompt in full, so only its owner may read it.
+        log_file.touch(mode=0o600)
+        log_file.chmod(0o600)
         with open(log_file, "a") as handle:
             json.dump(enhancer.log_data, handle)
             handle.write("\n")

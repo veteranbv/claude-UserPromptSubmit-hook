@@ -78,11 +78,13 @@ If you already have a `~/.claude/settings.json`, you'll need to merge the hooks 
 
 ```bash
 # See all available flags
-claude -p "-hh"
+claude -p "help -hh"
 
 # Use ultrathink for a complex problem
 claude -p "design a distributed system -u"
 ```
+
+Inside a Claude Code session, `-hh` on its own is enough. From the shell, put a word before it. The `claude` command reads a prompt that starts with a dash as one of its own options and stops with an error.
 
 ## Available Flags
 
@@ -144,7 +146,7 @@ Every prompt automatically includes:
 
 ### 3. Self-Documenting
 
-Run `claude -p "-hh"` anytime to see a beautifully formatted guide with:
+Run `claude -p "help -hh"` anytime to see a beautifully formatted guide with:
 
 - All available flags organized by category
 - Common flag combinations
@@ -159,6 +161,8 @@ All prompts and applied flags are logged to `~/.claude/logs/prompt_hooks.jsonl` 
 - Debugging issues
 - Understanding which flags work best for different tasks
 
+The log holds your prompts in full, and only your account can read it. To turn it off, set `ENABLE_LOGGING` to `False` in the hook file.
+
 ## Usage Examples
 
 ### Basic Usage
@@ -168,7 +172,7 @@ All prompts and applied flags are logged to `~/.claude/logs/prompt_hooks.jsonl` 
 claude -p "list files in this directory"
 
 # Get help anytime
-claude -p "-hh"
+claude -p "help -hh"
 
 # Or ask a question with help
 claude -p "what's the best way to structure a React app? -hh"
@@ -228,12 +232,6 @@ claude -p "implement payment processing -u -test -doc -s"
 5. **Passes enhanced prompt** to Claude
 
 ## Configuration
-
-### Environment Variables
-
-- `USER` - Used in logging to identify the engineer (defaults to "Engineer")
-
-### Customization
 
 Edit the hook file to:
 
