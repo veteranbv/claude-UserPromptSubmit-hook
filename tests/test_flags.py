@@ -10,6 +10,7 @@ on that port only.
 import json
 import os
 import re
+import stat
 import subprocess
 import tempfile
 import time
@@ -280,6 +281,37 @@ class FlagBehaviorTest(unittest.TestCase):
         log = self.home / ".claude" / "logs" / "prompt_hooks.jsonl"
         for line in log.read_text().splitlines():
             self.assertEqual(json.loads(line)["clean_prompt"], "caf\u00e9")
+
+    def test_only_the_owner_can_read_the_log(self):
+        log = self.home / ".claude" / "logs" / "prompt_hooks.jsonl"
+        for script in (PY_HOOK, JS_HOOK):
+            self.stdout(script, "a new log")
+            self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600, script.name)
+            log.chmod(0o644)
+            self.stdout(script, "a log from an older version")
+            self.assertEqual(stat.S_IMODE(log.stat().st_mode), 0o600, script.name)
+            self.assertEqual(len(log.read_text().splitlines()), 2, script.name)
+            log.unlink()
+
+    def test_project_context_names_the_tool(self):
+        for files, expected in (
+            (["bun.lock"], "Node.js (Bun)"),
+            (["bun.lockb"], "Node.js (Bun)"),
+            (["package-lock.json"], "Node.js (npm)"),
+            (["build.gradle.kts"], "Node.js (npm), Java (Gradle)"),
+            (["build.gradle", "build.gradle.kts"], "Node.js (npm), Java (Gradle)"),
+        ):
+            for name in files:
+                (self.cwd / name).touch()
+            for script in (PY_HOOK, JS_HOOK):
+                out = self.stdout(script, "explain the build -ctx")
+                self.assertIn(f"[Project Context: {expected}]", out, f"{script.name} {files}")
+            for name in files:
+                (self.cwd / name).unlink()
+
+    def test_readme_commands_do_not_start_with_a_dash(self):
+        readme = (ROOT / "README.md").read_text()
+        self.assertNotRegex(readme, r'claude -p "-')
 
     def test_log_failure_does_not_fail_the_hook(self):
         home_file = Path(self.tmp.name) / "home-file"

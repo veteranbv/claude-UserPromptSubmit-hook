@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, appendFileSync } from "fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
 import { execSync } from "child_process";
@@ -140,7 +140,7 @@ function projectContext() {
       contexts.push("Node.js (Yarn)");
     } else if (existsSync("pnpm-lock.yaml")) {
       contexts.push("Node.js (pnpm)");
-    } else if (existsSync("bun.lockb")) {
+    } else if (existsSync("bun.lock") || existsSync("bun.lockb")) {
       contexts.push("Node.js (Bun)");
     } else {
       contexts.push("Node.js (npm)");
@@ -152,13 +152,14 @@ function projectContext() {
     "go.mod": "Go",
     "pom.xml": "Java (Maven)",
     "build.gradle": "Java (Gradle)",
+    "build.gradle.kts": "Java (Gradle)",
     Gemfile: "Ruby",
     "composer.json": "PHP",
     "mix.exs": "Elixir",
     "project.clj": "Clojure",
   };
   for (const [file, ecosystem] of Object.entries(ecosystems)) {
-    if (existsSync(file)) {
+    if (existsSync(file) && !contexts.includes(ecosystem)) {
       contexts.push(ecosystem);
     }
   }
@@ -333,7 +334,11 @@ function writeLog(enhancer) {
   }
   try {
     mkdirSync(LOG_DIR, { recursive: true });
-    appendFileSync(join(LOG_DIR, "prompt_hooks.jsonl"), JSON.stringify(enhancer.logData) + "\n");
+    const logFile = join(LOG_DIR, "prompt_hooks.jsonl");
+    // The log holds every prompt in full, so only its owner may read it.
+    appendFileSync(logFile, "", { mode: 0o600 });
+    chmodSync(logFile, 0o600);
+    appendFileSync(logFile, JSON.stringify(enhancer.logData) + "\n");
   } catch {
     return;
   }
