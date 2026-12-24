@@ -298,14 +298,27 @@ function hasRole(flags, role) {
   });
 }
 
+// Missing standards on real work go unnoticed, and extra ones on a question do no harm.
+// So only a prompt that clearly asks for no work goes without them.
+const GREETING =
+  /^((good|great|ok|okay)[ ,.!]+)*(hi|hello|hey|morning|afternoon|evening|night|thanks|thank you|thx|bye)([ ,.!]+(again|a lot|claude|so much|that works|there|very much))*[ ,.!]*$/;
+// A verb that changes something, a request to Claude, or a second sentence.
+const WORK =
+  /\b(add|convert|create|delete|fix|implement|migrate|move|refactor|remove|rename|replace|rewrite|write)\b|\b(can|could|don't|will|would) (we|you) (?!(describe|explain|list|show|tell)\b)|\b(how about|what if)\b|[.!?:;] /;
+// How a question starts. It also has to end with a question mark.
+const QUESTION =
+  /^((are|can|could|did|do|does|has|have|how|is|should|was|were|what|when|where|which|who|whose|why|will|would)\b|\?)/;
+// A command or a question word, then at most five more words and no comma.
+const LOOKUP =
+  /^(cat|cd|describe|dir|explain|grep|how|list|ls|pwd|show me|tell me|what|what's|which|who|why)( \S*[^\s,]){0,5}$/;
+
 function shouldApplyDefaults(prompt) {
-  const skipPatterns = [
-    /^(ls|dir|pwd|cd|cat|grep|find|which|what|where|who|when|how much|how many)\b/i,
-    /^(show|list|display|get|fetch)\s+(me\s+)?(the\s+)?/i,
-    /^\?/,
-    /^(hi|hello|hey|thanks|thank you|bye)\b/i,
-  ];
-  return !skipPatterns.some((pattern) => pattern.test(prompt));
+  const text = prompt.toLowerCase().split(/\s+/).join(" ");
+  if (GREETING.test(text)) {
+    return false;
+  }
+  const question = QUESTION.test(text) && text.endsWith("?");
+  return WORK.test(text) || !(question || LOOKUP.test(text));
 }
 
 function getGitInfo() {

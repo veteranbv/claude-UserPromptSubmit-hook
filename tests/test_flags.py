@@ -15,6 +15,8 @@ import subprocess
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +27,25 @@ STANDARDS = "Follow the project's principal engineering standards."
 SECURITY = "Consider potential vulnerabilities"
 ULTRATHINK = "maximum amount of ultrathink"
 RESEARCH = "identify the best solution"
+# One phrase from the text each flag adds. -ctx and -hh have tests of their own.
+PHRASES = {
+    "u": ULTRATHINK,
+    "th": "Think hard about this problem",
+    "t": "Think step by step",
+    "e": STANDARDS,
+    "clean": "Apply clean code principles",
+    "p": "Create a detailed plan",
+    "v": "Be verbose",
+    "s": SECURITY,
+    "test": "Include comprehensive unit tests",
+    "doc": "Provide detailed documentation",
+    "perf": "Optimize for performance",
+    "review": "Review this code critically",
+    "refactor": "Refactor for clarity",
+    "debug": "Debug systematically",
+    "api": "Follow REST/GraphQL best practices",
+    "ng": "Do not guess or make assumptions",
+}
 STANDARDS_ALIASES = {"e", "eng", "standards"}
 JS_ONLY_ALIASES = {"r", "research"}
 ALIAS_LINE = re.compile(r"^- (-[a-z_]+(?:, -[a-z_]+)*)\s{2,}\S")
@@ -89,6 +110,13 @@ class FlagBehaviorTest(unittest.TestCase):
         )
         return proc.stdout.decode()
 
+    def both(self, prompts):
+        """Yield (script, prompt, output) for both hooks. Runs a few at a time."""
+        jobs = [(script, prompt) for prompt in prompts for script in (PY_HOOK, JS_HOOK)]
+        with ThreadPoolExecutor() as pool:
+            for job, out in zip(jobs, pool.map(lambda job: self.stdout(*job), jobs)):
+                yield *job, out
+
     def logged(self):
         log = self.home / ".claude" / "logs" / "prompt_hooks.jsonl"
         return json.loads(log.read_text().splitlines()[-1])
@@ -127,6 +155,7 @@ class FlagBehaviorTest(unittest.TestCase):
         for script in (PY_HOOK, JS_HOOK):
             help_text = self.stdout(script, "-hh")
             self.assertNotIn("skips engineering standards", help_text, script.name)
+            self.assertNotIn(STANDARDS, help_text, script.name)
             self.assertIn("security", advertised_aliases(help_text), script.name)
 
     def test_every_advertised_alias_does_something(self):
@@ -152,9 +181,20 @@ class FlagBehaviorTest(unittest.TestCase):
                         f"{script.name} -{alias} is advertised and ignored",
                     )
 
+    def test_every_flag_adds_its_own_text_in_both_versions(self):
+        for script, prompt, out in self.both(f"hello -{alias}" for alias in PHRASES):
+            found = [alias for alias, phrase in PHRASES.items() if phrase in out]
+            self.assertEqual(found, [prompt.split("-")[1]], f"{script.name} {prompt}")
+        aliases = advertised_aliases(self.stdout(PY_HOOK, "-hh")) - {"hh", "hhelp"}
+        texts = {}
+        for _, prompt, out in self.both(f"hello -{alias}" for alias in sorted(aliases)):
+            self.assertEqual(texts.setdefault(prompt, normalize(out)), normalize(out), prompt)
+
     def test_node_research_alias_is_the_only_catalog_difference(self):
-        py_aliases = advertised_aliases(self.stdout(PY_HOOK, "-hh"))
-        js_aliases = advertised_aliases(self.stdout(JS_HOOK, "-hh"))
+        py_help, js_help = (normalize(self.stdout(script, "-hh")) for script in (PY_HOOK, JS_HOOK))
+        self.assertEqual([line for line in js_help.splitlines() if "-research" not in line], py_help.splitlines())
+        py_aliases = advertised_aliases(py_help)
+        js_aliases = advertised_aliases(js_help)
         self.assertEqual(js_aliases - py_aliases, JS_ONLY_ALIASES)
         self.assertEqual(py_aliases - js_aliases, set())
         for prompt in ("implement the feature -r", "implement the feature -research"):
@@ -187,6 +227,48 @@ class FlagBehaviorTest(unittest.TestCase):
                 out = self.stdout(script, prompt)
                 self.assertNotIn(STANDARDS, out, f"{script.name} {prompt}")
                 self.assertIn("Current Date:", out, f"{script.name} {prompt}")
+
+    def test_only_a_prompt_that_asks_for_no_work_goes_without_standards(self):
+        work = (
+            "find and fix the memory leak in the worker",
+            "get rid of the global state in the parser",
+            "show a loading spinner",
+            "when I click save the app crashes",
+            "which-key plugin needs git bindings",
+            "what the export needs is a progress bar",
+            "list view: sort by name",
+            "list files, then tidy them",
+            "list files and delete old ones",
+            "thanks! now tidy the export",
+            "hey, the login page is broken",
+            "I want a dark mode, ok?",
+            "is it possible to add a dark mode?",
+            "why is this slow? tidy it, ok?",
+            "can you tidy the parser?",
+            "why don't we cache this?",
+            "how about a dark mode?",
+            "what if we cache this?",
+        )
+        quick = (
+            "why is the sky blue?",
+            "is this function thread safe?",
+            "why does the scheduler start two jobs at the same time?",
+            "what is the prefix of the address?",
+            "what's the difference between these two, and which one is faster?",
+            "can you explain this error?",
+            "show me the README",
+            "show me the last 10 commits",
+            "which files use the old name",
+            "what's 2+2",
+            "Explain this function.",
+            "ls ..",
+            "Good morning!",
+            "ok thanks",
+            "thank you so much",
+            "bye",
+        )
+        for script, prompt, out in self.both(work + quick):
+            self.assertEqual(STANDARDS in out, prompt in work, f"{script.name} {prompt}")
 
     def test_two_names_for_one_flag_apply_it_once(self):
         for script in (PY_HOOK, JS_HOOK):
@@ -228,6 +310,8 @@ class FlagBehaviorTest(unittest.TestCase):
             for middle in (" " * 200_000, "-a " * 60_000):
                 out = self.stdout(script, f"fix{middle}this -u")
                 self.assertIn(ULTRATHINK, out, script.name)
+            for prompt in ("why" + "?" * 200_000 + "x", "hi" + "," * 200_000 + "x", "ls " + "a" * 200_000 + " b" * 9):
+                self.assertIn(STANDARDS, self.stdout(script, prompt), script.name)
 
     def test_node_accepts_leading_flags_and_bare_hh(self):
         out = self.stdout(JS_HOOK, "-u design a cache")
@@ -282,6 +366,31 @@ class FlagBehaviorTest(unittest.TestCase):
         for line in log.read_text().splitlines():
             self.assertEqual(json.loads(line)["clean_prompt"], "caf\u00e9")
 
+    def test_date_is_today(self):
+        for script in (PY_HOOK, JS_HOOK):
+            days = {date.today()}
+            out = self.stdout(script, "hello")
+            days.add(date.today())
+            self.assertIn(out.strip(), {f"[Current Date: {day:%B} {day.day}, {day.year}]" for day in days}, script.name)
+
+    def test_log_says_what_the_hook_did(self):
+        for script in (PY_HOOK, JS_HOOK):
+            for prompt, expected in (
+                ("design a cache -u -nope -S", {
+                    "session_id": "t", "clean_prompt": "design a cache", "flags": ["u", "nope", "s"],
+                    "applied_flags": ["u", "s"], "auto_applied_standards": True, "help_request": None,
+                }),
+                ("-hh", {
+                    "session_id": "t", "clean_prompt": "", "flags": ["hh"],
+                    "applied_flags": ["hh"], "auto_applied_standards": None, "help_request": True,
+                }),
+            ):
+                out = self.stdout(script, prompt)
+                log = self.logged()
+                self.assertEqual({key: log.get(key) for key in expected}, expected, f"{script.name} {prompt}")
+                self.assertEqual(log["original_prompt"], prompt, script.name)
+                self.assertEqual(log["injected_context"].strip(), out.strip(), f"{script.name} {prompt}")
+
     def test_only_the_owner_can_read_the_log(self):
         log = self.home / ".claude" / "logs" / "prompt_hooks.jsonl"
         for script in (PY_HOOK, JS_HOOK):
@@ -298,6 +407,10 @@ class FlagBehaviorTest(unittest.TestCase):
             (["bun.lock"], "Node.js (Bun)"),
             (["bun.lockb"], "Node.js (Bun)"),
             (["package-lock.json"], "Node.js (npm)"),
+            (["yarn.lock"], "Node.js (Yarn)"),
+            (["pnpm-lock.yaml"], "Node.js (pnpm)"),
+            (["pyproject.toml", "poetry.lock"], "Python (Poetry), Node.js (npm)"),
+            (["pyproject.toml", "uv.lock"], "Python (uv), Node.js (npm)"),
             (["build.gradle.kts"], "Node.js (npm), Java (Gradle)"),
             (["build.gradle", "build.gradle.kts"], "Node.js (npm), Java (Gradle)"),
         ):
