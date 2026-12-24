@@ -217,7 +217,7 @@ FLAGS: Tuple[Flag, ...] = (
     Flag(
         ("u", "ultrathink"),
         ultrathink,
-        "Maximum thinking budget (31,999 tokens) for complex problems",
+        "Ask for the deepest thinking and research on a complex problem",
         "thinking",
     ),
     Flag(

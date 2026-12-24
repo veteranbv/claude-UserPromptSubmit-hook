@@ -80,7 +80,7 @@ If you already have a `~/.claude/settings.json`, you'll need to merge the hooks 
 # See all available flags
 claude -p "help -hh"
 
-# Use ultrathink for a complex problem
+# Ask for deep thinking on a complex problem
 claude -p "design a distributed system -u"
 ```
 
@@ -90,9 +90,11 @@ Inside a Claude Code session, `-hh` on its own is enough. From the shell, put a 
 
 ### 🧠 Thinking Modes
 
-- `-u`, `-ultrathink` - Maximum thinking budget (31,999 tokens) - McKay's famous flag
+- `-u`, `-ultrathink` - Ask for the deepest thinking and research - McKay's famous flag
 - `-th`, `-think_hard` - Enhanced thinking for challenging tasks
 - `-t`, `-think` - Standard step-by-step thinking
+
+These flags add a written request to your prompt. They do not set a token budget or change the effort level. To raise the effort for one prompt, type the word `ultrathink` in it yourself. To raise it for the session, use `/effort`. The [Claude Code documentation](https://code.claude.com/docs/en/model-config) lists the models and apps where this works.
 
 ### 🏗️ Quality & Standards
 
@@ -184,7 +186,7 @@ claude -p "what's the best way to structure a React app? -hh"
 ### Thinking Modes
 
 ```bash
-# Maximum thinking for complex problems (McKay's ultrathink)
+# Deep thinking for complex problems (McKay's ultrathink)
 claude -p "design a distributed caching system -u"
 
 # Standard thinking for moderate problems
