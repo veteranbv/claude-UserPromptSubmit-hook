@@ -129,10 +129,13 @@ The hook automatically applies engineering standards for any substantial work. T
 - Clean, robust implementations
 - Simplicity through understanding, not guesswork
 
-Standards are not applied for:
+Standards are left out only when a prompt clearly asks for no work:
 
-- Simple queries (ls, show, list, etc.)
-- Questions or greetings
+- A greeting or thanks, and nothing else
+- One question, like "why is the sky blue?"
+- A short lookup, like "list files" or "show me the README"
+
+A word like `fix`, `add` or `implement` counts as work wherever it stands. So does a second sentence, and so does a request like "can you tidy the parser?". When in doubt the hook adds the standards, because extra ones on a question do no harm and missing ones on real work go unnoticed.
 
 `-e`, `-eng`, and `-standards` apply those standards once. A substantial prompt with no flags gets them once too. Any flag counts once, even if you repeat it or use two of its names.
 

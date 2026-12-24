@@ -321,18 +321,39 @@ def has_role(flags: List[str], role: str) -> bool:
     return False
 
 
+# Missing standards on real work go unnoticed, and extra ones on a question do no harm.
+# So only a prompt that clearly asks for no work goes without them.
+GREETING = re.compile(
+    r"((good|great|ok|okay)[ ,.!]+)*"
+    r"(hi|hello|hey|morning|afternoon|evening|night|thanks|thank you|thx|bye)"
+    r"([ ,.!]+(again|a lot|claude|so much|that works|there|very much))*[ ,.!]*"
+)
+# A verb that changes something, a request to Claude, or a second sentence.
+WORK = re.compile(
+    r"\b(add|convert|create|delete|fix|implement|migrate|move|refactor|remove|rename|replace|rewrite|write)\b"
+    r"|\b(can|could|don't|will|would) (we|you) (?!(describe|explain|list|show|tell)\b)"
+    r"|\b(how about|what if)\b|[.!?:;] ",
+    re.ASCII,
+)
+# How a question starts. It also has to end with a question mark.
+QUESTION = re.compile(
+    r"(are|can|could|did|do|does|has|have|how|is|should|was|were"
+    r"|what|when|where|which|who|whose|why|will|would)\b|\?",
+    re.ASCII,
+)
+# A command or a question word, then at most five more words and no comma.
+LOOKUP = re.compile(
+    r"(cat|cd|describe|dir|explain|grep|how|list|ls|pwd|show me|tell me|what|what's|which|who|why)"
+    r"( \S*[^\s,]){0,5}"
+)
+
+
 def should_apply_defaults(prompt: str) -> bool:
-    skip_patterns = [
-        r"^(ls|dir|pwd|cd|cat|grep|find|which|what|where|who|when|how much|how many)\b",
-        r"^(show|list|display|get|fetch)\s+(me\s+)?(the\s+)?",
-        r"^\?",
-        r"^(hi|hello|hey|thanks|thank you|bye)\b",
-    ]
-    prompt_lower = prompt.lower()
-    for pattern in skip_patterns:
-        if re.match(pattern, prompt_lower):
-            return False
-    return True
+    text = " ".join(prompt.lower().split())
+    if GREETING.fullmatch(text):
+        return False
+    question = QUESTION.match(text) and text.endswith("?")
+    return bool(WORK.search(text)) or not (question or LOOKUP.fullmatch(text))
 
 
 def get_git_info() -> str:
