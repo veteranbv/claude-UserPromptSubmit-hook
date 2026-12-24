@@ -339,7 +339,7 @@ def get_git_info() -> str:
             subprocess.check_output(
                 ["git", "branch", "--show-current"], stderr=subprocess.DEVNULL
             )
-            .decode()
+            .decode("utf-8", "replace")
             .strip()
         )
         if branch:
@@ -368,7 +368,9 @@ def write_log(enhancer: PromptEnhancer) -> None:
 
 def main() -> None:
     try:
-        input_data = json.load(sys.stdin)
+        # Claude Code sends and reads UTF-8, whatever the locale says.
+        sys.stdout.reconfigure(encoding="utf-8")
+        input_data = json.load(sys.stdin.buffer)
         prompt: str = input_data.get("prompt", "")
         session_id: str = input_data.get("session_id", "unknown")
 
