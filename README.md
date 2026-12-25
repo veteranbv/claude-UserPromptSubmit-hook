@@ -297,7 +297,7 @@ Feel free to fork and customize! Some ideas:
 
 ## License
 
-MIT - Use freely and customize to your needs!
+[MIT](LICENSE) - Use freely and customize to your needs!
 
 ---
 
