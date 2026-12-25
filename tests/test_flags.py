@@ -316,9 +316,14 @@ class FlagBehaviorTest(unittest.TestCase):
     def test_node_accepts_leading_flags_and_bare_hh(self):
         out = self.stdout(JS_HOOK, "-u design a cache")
         self.assertIn("maximum amount of ultrathink", out)
-        help_text = self.stdout(JS_HOOK, "hh")
+        help_text = self.stdout(JS_HOOK, "-hh")
+        expected = self.logged()
         self.assertIn("available UserPromptSubmit hook flags", help_text)
         self.assertNotIn(STANDARDS, help_text)
+        for prompt in ("hh", "HH", " hh\n"):
+            self.assertEqual(self.stdout(JS_HOOK, prompt), help_text, repr(prompt))
+            log = self.logged()
+            self.assertEqual(log, {**expected, "original_prompt": prompt, "timestamp": log["timestamp"]}, repr(prompt))
 
     def test_invalid_json_exits_1(self):
         for script in (PY_HOOK, JS_HOOK):
@@ -384,6 +389,10 @@ class FlagBehaviorTest(unittest.TestCase):
                     "session_id": "t", "clean_prompt": "", "flags": ["hh"],
                     "applied_flags": ["hh"], "auto_applied_standards": None, "help_request": True,
                 }),
+                ("tidy the cache -hh", {
+                    "session_id": "t", "clean_prompt": "tidy the cache", "flags": ["hh"],
+                    "applied_flags": ["hh"], "auto_applied_standards": None, "help_request": None,
+                }),
             ):
                 out = self.stdout(script, prompt)
                 log = self.logged()
@@ -402,6 +411,20 @@ class FlagBehaviorTest(unittest.TestCase):
             self.assertEqual(len(log.read_text().splitlines()), 2, script.name)
             log.unlink()
 
+    def test_sessions_that_log_at_the_same_time_keep_their_lines_apart(self):
+        # The hook's own function, many times over: whole hook runs rarely write at the same moment.
+        writer = (
+            "import runpy, sys; hook = runpy.run_path(sys.argv[1]); entry = hook['PromptEnhancer']()\n"
+            "entry.log_event('original_prompt', sys.argv[2] * 200_000)\n"
+            "for _ in range(40): hook['write_log'](entry)"
+        )
+        env = {**os.environ, "HOME": str(self.home)}
+        writers = [subprocess.Popen(["python3", "-c", writer, str(PY_HOOK), letter], env=env) for letter in "abcd"]
+        self.assertEqual([proc.wait(60) for proc in writers], [0] * 4)
+        log = self.home / ".claude" / "logs" / "prompt_hooks.jsonl"
+        found = [json.loads(line)["original_prompt"] for line in log.read_text().splitlines()]
+        self.assertEqual({letter: found.count(letter * 200_000) for letter in "abcd"}, dict.fromkeys("abcd", 40))
+
     def test_project_context_names_the_tool(self):
         for files, expected in (
             (["bun.lock"], "Node.js (Bun)"),
@@ -409,6 +432,7 @@ class FlagBehaviorTest(unittest.TestCase):
             (["package-lock.json"], "Node.js (npm)"),
             (["yarn.lock"], "Node.js (Yarn)"),
             (["pnpm-lock.yaml"], "Node.js (pnpm)"),
+            (["requirements.txt"], "Python, Node.js (npm)"),
             (["pyproject.toml", "poetry.lock"], "Python (Poetry), Node.js (npm)"),
             (["pyproject.toml", "uv.lock"], "Python (uv), Node.js (npm)"),
             (["build.gradle.kts"], "Node.js (npm), Java (Gradle)"),

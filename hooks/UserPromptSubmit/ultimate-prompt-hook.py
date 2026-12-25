@@ -385,9 +385,10 @@ def write_log(enhancer: PromptEnhancer) -> None:
         # The log holds every prompt in full, so only its owner may read it.
         log_file.touch(mode=0o600)
         log_file.chmod(0o600)
-        with open(log_file, "a") as handle:
-            json.dump(enhancer.log_data, handle)
-            handle.write("\n")
+        # One unbuffered write, so sessions that log at the same time do not mix their lines.
+        line = json.dumps(enhancer.log_data) + "\n"
+        with open(log_file, "ab", buffering=0) as handle:
+            handle.write(line.encode())
     except (IOError, OSError, PermissionError):
         pass
 
